@@ -123,24 +123,45 @@ class Speaker:
             self.vc.stop()
 
     def tune_in(self, track: Track, offset: float = 0.0) -> None:
-        """Play `track` from `offset` seconds in (so late joiners hear the live position)."""
         self.silence()
-        if not self.vc.is_connected() or self.humans() == 0:
+
+        if not self.vc.is_connected():
+            log.warning("Cannot play %s: voice client is disconnected.", track.path.name)
             return
+
+        humans = self.humans()
+        if humans == 0:
+            log.info("Not playing %s: no human listeners.", track.path.name)
+            return
+
         before = f"-ss {offset:.2f}" if offset >= 1 else None
+
         source = discord.PCMVolumeTransformer(
-            discord.FFmpegPCMAudio(str(track.path), before_options=before, options="-vn"),
+            discord.FFmpegPCMAudio(
+                str(track.path),
+                before_options=before,
+                options="-vn",
+            ),
             volume=self.volume,
         )
+
         try:
             self.vc.play(source, after=self._after)
-        except discord.ClientException as exc:
-            log.warning("Could not start playback: %s", exc)
+            log.info(
+                "Started playback: %s | Guild: %s | Listeners: %s | Offset: %.2fs",
+                track.path.name,
+                self.vc.guild.name,
+                humans,
+                offset,
+            )
+        except Exception:
+            log.exception("Could not start playback: %s", track.path.name)
+            source.cleanup()
 
-    @staticmethod
-    def _after(error: Optional[Exception]) -> None:
-        if error:
-            log.error("Playback error: %s", error)
+        @staticmethod
+        def _after(error: Optional[Exception]) -> None:
+            if error:
+                log.error("Playback error: %s", error)
 
 
 def fmt_time(seconds: float) -> str:

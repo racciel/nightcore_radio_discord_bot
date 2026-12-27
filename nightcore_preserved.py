@@ -11,11 +11,11 @@ BASE_DIR = Path(__file__).resolve().parent
 os.chdir(BASE_DIR)
 load_dotenv(BASE_DIR / ".env")
 
-
-PLAYLIST_URL = "https://youtube.com/playlist?list=PLX6k-uCX_8KU&si=2dSqZTXBObKdCIEX"
+PLAYLIST_URL = os.getenv("PLAYLIST_URL")
 OUTPUT_DIR = "Nightcore"
 AUDIO_FORMAT = "mp3"
 SLEEP_SECONDS = 1.0
+COOKIES_FILE = BASE_DIR / "cookies.txt"
 STRIP_CHARS = "~✪✔♪♫↬✗✧✮"
 STRIP_BRACKETS = "「」『』【】〔〕《》〈〉"
 KEEP_CHARS = "+"
@@ -45,6 +45,13 @@ FEMALE_PATTERN = r"\((female(?: version)?)\)"
 MALE_PATTERN = r"\((male(?: version)?)\)"
 SV_PATTERN = r"switching vocals|\bsv\b"
 UNAVAILABLE_TITLES = ("[private video]", "[deleted video]")
+
+def _with_cookies(opts: dict) -> dict:
+    """Use cookies.txt (if present) so YouTube accepts requests from a server."""
+    if COOKIES_FILE.exists():
+        opts["cookiefile"] = str(COOKIES_FILE)
+    return opts
+
 
 _junk = "|".join(JUNK_WORDS)
 _JUNK_RE = re.compile(
@@ -185,7 +192,7 @@ def list_playlist(url: str) -> list[dict]:
         "quiet": True,
         "skip_download": True,
     }
-    with yt_dlp.YoutubeDL(opts) as ydl:
+    with yt_dlp.YoutubeDL(_with_cookies(opts)) as ydl:
         info = ydl.extract_info(url, download=False)
     return info.get("entries") or []
 
@@ -241,7 +248,7 @@ def download_playlist(url: str, out_dir: str, audio_format: str, sleep: float) -
             "no_warnings": True,
             #"verbose": True,
         }
-        with yt_dlp.YoutubeDL(opts) as ydl:
+        with yt_dlp.YoutubeDL(_with_cookies(opts)) as ydl:
             ydl.download([f"https://www.youtube.com/watch?v={vid_id}"])
 
         if i < len(todo):

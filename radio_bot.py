@@ -31,9 +31,6 @@ STATE_FILE = BASE_DIR / "radio_state.json"
 log = logging.getLogger("radio")
 
 
-# --------------------------------------------------------------------------- #
-# Station: decides what is on air, for everybody
-# --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class Track:
     path: Path
@@ -305,7 +302,6 @@ class RadioBot(discord.Client):
         guild_id = member.guild.id
 
         if member.id == self.user.id:
-            # we were disconnected by a moderator (or the channel was deleted)
             if after.channel is None and not self._closing and guild_id in self.speakers:
                 self.speakers.pop(guild_id, None)
                 self.state.pop(str(guild_id), None)
@@ -327,9 +323,7 @@ class RadioBot(discord.Client):
 bot = RadioBot()
 
 
-# --------------------------------------------------------------------------- #
-# Slash commands
-# --------------------------------------------------------------------------- #
+# Commands
 def owner_only():
     async def predicate(interaction: discord.Interaction) -> bool:
         return await interaction.client.is_owner(interaction.user)

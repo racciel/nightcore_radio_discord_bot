@@ -158,10 +158,10 @@ class Speaker:
             log.exception("Could not start playback: %s", track.path.name)
             source.cleanup()
 
-        @staticmethod
-        def _after(error: Optional[Exception]) -> None:
-            if error:
-                log.error("Playback error: %s", error)
+    @staticmethod
+    def _after(error: Optional[Exception]) -> None:
+        if error:
+            log.error("Playback error: %s", error)
 
 
 def fmt_time(seconds: float) -> str:

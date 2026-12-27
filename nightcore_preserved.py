@@ -14,7 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 PLAYLIST_URL = os.getenv("PLAYLIST_URL")
 OUTPUT_DIR = "Nightcore"
 AUDIO_FORMAT = "mp3"
-SLEEP_SECONDS = 1.0
+SLEEP_SECONDS = 8.0
 COOKIES_FILE = BASE_DIR / "cookies.txt"
 STRIP_CHARS = "~✪✔♪♫↬✗✧✮"
 STRIP_BRACKETS = "「」『』【】〔〕《》〈〉"
@@ -47,14 +47,20 @@ SV_PATTERN = r"switching vocals|\bsv\b"
 UNAVAILABLE_TITLES = ("[private video]", "[deleted video]")
 
 def _with_cookies(opts: dict) -> dict:
-    """Use cookies.txt (if present) so YouTube accepts requests from a server."""
-    if COOKIES_FILE.exists():
-        opts["cookiefile"] = str(COOKIES_FILE)
+    if not COOKIES_FILE.is_file():
+        raise FileNotFoundError(
+            f"YouTube cookies not found: {COOKIES_FILE}"
+        )
+
+    print(f"Using cookies: {COOKIES_FILE}")
+    print(f"Cookie file size: {COOKIES_FILE.stat().st_size} bytes")
+
+    opts["cookiefile"] = str(COOKIES_FILE)
     return opts
 
 
 _junk = "|".join(JUNK_WORDS)
-_JUNK_RE = re.compile(
+_JUNK_RE = re.compile(  
     "|".join(rf"{re.escape(o)}\s*(?:{_junk})\s*{re.escape(c)}" for o, c in BRACKET_PAIRS),
     re.IGNORECASE,
 )

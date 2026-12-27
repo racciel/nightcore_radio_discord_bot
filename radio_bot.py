@@ -218,7 +218,6 @@ class RadioBot(discord.Client):
             except Exception:
                 log.exception("Could not reconnect to #%s in %s", channel.name, channel.guild.name)
 
-    # ---- the station ------------------------------------------------------ #
     async def _on_track_change(self, track: Track) -> None:
         log.info("On air: %s (%s)", track.title, fmt_time(track.duration))
         for speaker in list(self.speakers.values()):
@@ -331,7 +330,9 @@ def owner_only():
 
 
 @bot.tree.command(name="join", description="Tune the radio in to a voice channel")
+@app_commands.default_permissions()
 @app_commands.describe(channel="Voice channel (defaults to the one you are in)")
+@app_commands.guild_only()
 async def join(interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None):
     if channel is None:
         voice = getattr(interaction.user, "voice", None)
@@ -361,6 +362,8 @@ async def join(interaction: discord.Interaction, channel: Optional[discord.Voice
 
 
 @bot.tree.command(name="leave", description="Switch the radio off in this server")
+@app_commands.guild_only()
+@app_commands.default_permissions()
 async def leave(interaction: discord.Interaction):
     left = await bot.leave(interaction.guild)
     await interaction.response.send_message("📴 Radio off. See you!" if left else "I'm not in a voice channel here.")

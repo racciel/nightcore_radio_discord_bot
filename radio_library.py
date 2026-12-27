@@ -1,17 +1,3 @@
-"""
-radio_library.py - keeps track of the songs in the Nightcore folder and decides
-what plays next.
-
-Pure standard library (no Discord, no yt-dlp), so it is easy to test on its own.
-
-Rules:
-  * Songs play in a shuffled "bag": every song plays once before any repeats.
-  * A song that appears in the folder after startup (because the downloader
-    fetched it) jumps to the front of the upcoming queue, so new playlist
-    additions are heard soon instead of after the whole bag is used up.
-  * Files younger than `settle_seconds` are ignored, so a half-converted mp3
-    is never put on air.
-"""
 from __future__ import annotations
 
 import random

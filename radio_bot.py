@@ -1,17 +1,3 @@
-"""
-Nightcore Radio - a 24/7 Discord radio station fed by the YouTube playlist
-downloader in main.py.
-
-How it works
-  * One shared "station" decides what is on air (shuffled; new songs jump the queue).
-  * Every server the bot has joined hears the same song at the same position,
-    like a real radio. Joining a voice channel tunes in to whatever is on air now.
-  * A background task re-runs the downloader every SYNC_INTERVAL_MINUTES, so songs
-    you add to the YouTube playlist show up on air automatically.
-  * The bot reconnects to its voice channels after a restart (radio_state.json).
-
-Run:  python radio_bot.py
-"""
 from __future__ import annotations
 
 import asyncio
@@ -29,11 +15,9 @@ import discord
 from discord import app_commands
 from dotenv import load_dotenv
 
-import main as downloader          # your existing downloader (main.py), unchanged
+import nightcore_preserved as downloader
 from radio_library import TrackLibrary
 
-# Everything (Nightcore/, archive.txt, radio_state.json) lives next to this file,
-# no matter where the bot is started from.
 BASE_DIR = Path(__file__).resolve().parent
 os.chdir(BASE_DIR)
 load_dotenv(BASE_DIR / ".env")
@@ -82,6 +66,7 @@ class Station:
     def __init__(self, library: TrackLibrary):
         self.library = library
         self.current: Optional[Track] = None
+        self.previous: Optional[Track] = None
         self.started: float = 0.0
         self._skip = asyncio.Event()
 
@@ -112,18 +97,17 @@ class Station:
                 await asyncio.sleep(30)
                 continue
             self._skip.clear()
+            if self.current:
+                self.previous = self.current
             self.current = track
             self.started = time.monotonic()
             await on_change(track)
             try:
                 await asyncio.wait_for(self._skip.wait(), timeout=track.duration)
             except asyncio.TimeoutError:
-                pass                              # song ended naturally
+                pass
 
 
-# --------------------------------------------------------------------------- #
-# Speaker: one server's connection to the station
-# --------------------------------------------------------------------------- #
 class Speaker:
     def __init__(self, vc: discord.VoiceClient, volume: float):
         self.vc = vc
@@ -141,7 +125,7 @@ class Speaker:
         """Play `track` from `offset` seconds in (so late joiners hear the live position)."""
         self.silence()
         if not self.vc.is_connected() or self.humans() == 0:
-            return                                # nobody listening: save the bandwidth
+            return
         before = f"-ss {offset:.2f}" if offset >= 1 else None
         source = discord.PCMVolumeTransformer(
             discord.FFmpegPCMAudio(str(track.path), before_options=before, options="-vn"),
@@ -158,9 +142,6 @@ class Speaker:
             log.error("Playback error: %s", error)
 
 
-# --------------------------------------------------------------------------- #
-# The bot
-# --------------------------------------------------------------------------- #
 def fmt_time(seconds: float) -> str:
     seconds = int(max(seconds, 0))
     return f"{seconds // 60}:{seconds % 60:02d}"
@@ -181,18 +162,17 @@ async def forever(name: str, factory: Callable[[], Awaitable[None]]) -> None:
 
 class RadioBot(discord.Client):
     def __init__(self) -> None:
-        super().__init__(intents=discord.Intents.default())   # default includes voice states
+        super().__init__(intents=discord.Intents.default())
         self.tree = app_commands.CommandTree(self)
         self.library = TrackLibrary(MUSIC_DIR, downloader.AUDIO_FORMAT)
         self.station = Station(self.library)
         self.speakers: dict[int, Speaker] = {}
-        self.state: dict[str, int] = self._load_state()       # guild id -> voice channel id
+        self.state: dict[str, int] = self._load_state()
         self.sync_lock = asyncio.Lock()
         self._restored = False
         self._closing = False
         self._tasks: list[asyncio.Task] = []
 
-    # ---- persistence ------------------------------------------------------ #
     @staticmethod
     def _load_state() -> dict[str, int]:
         try:
@@ -261,7 +241,6 @@ class RadioBot(discord.Client):
         except Exception:
             log.debug("Could not update presence", exc_info=True)
 
-    # ---- playlist sync ---------------------------------------------------- #
     async def sync_playlist(self) -> Optional[int]:
         """Run the downloader. Returns how many new tracks arrived, or None if a sync is already running."""
         if self.sync_lock.locked():
@@ -289,7 +268,6 @@ class RadioBot(discord.Client):
             await self.sync_playlist()
             await asyncio.sleep(max(SYNC_INTERVAL_MINUTES, 1) * 60)
 
-    # ---- voice ------------------------------------------------------------ #
     async def tune(self, channel: discord.VoiceChannel) -> Speaker:
         """Connect (or move) to `channel` and tune in to what is on air."""
         guild = channel.guild
@@ -360,8 +338,6 @@ def owner_only():
 
 @bot.tree.command(name="join", description="Tune the radio in to a voice channel")
 @app_commands.describe(channel="Voice channel (defaults to the one you are in)")
-@app_commands.guild_only()
-@app_commands.default_permissions(manage_guild=True)
 async def join(interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None):
     if channel is None:
         voice = getattr(interaction.user, "voice", None)
@@ -391,8 +367,6 @@ async def join(interaction: discord.Interaction, channel: Optional[discord.Voice
 
 
 @bot.tree.command(name="leave", description="Switch the radio off in this server")
-@app_commands.guild_only()
-@app_commands.default_permissions(manage_guild=True)
 async def leave(interaction: discord.Interaction):
     left = await bot.leave(interaction.guild)
     await interaction.response.send_message("📴 Radio off. See you!" if left else "I'm not in a voice channel here.")
@@ -408,6 +382,14 @@ async def nowplaying(interaction: discord.Interaction):
         f"🎶 **{track.title}**\n`{fmt_time(bot.station.elapsed)} / {fmt_time(track.duration)}`"
         f"  •  {bot.library.count} songs in rotation"
     )
+
+@bot.tree.command(name="playedbefore", description="What WAS on air just now?")
+async def playedbefore(interaction: discord.Interaction):
+    track = bot.station.previous
+    if track is None:
+        await interaction.response.send_message("📻 No previous song yet. I only remember songs played since the bot started.")
+        return
+    await interaction.response.send_message(f"⏮️ Previous song was: **{track.title}**")
 
 
 @bot.tree.command(name="volume", description="Set the radio volume for this server (0-100)")

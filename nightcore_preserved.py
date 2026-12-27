@@ -4,6 +4,13 @@ import sys
 import time
 import unicodedata
 from pathlib import Path
+from dotenv import load_dotenv
+import os
+
+BASE_DIR = Path(__file__).resolve().parent
+os.chdir(BASE_DIR)
+load_dotenv(BASE_DIR / ".env")
+
 
 PLAYLIST_URL = "https://youtube.com/playlist?list=PLX6k-uCX_8KU&si=2dSqZTXBObKdCIEX"
 OUTPUT_DIR = "Nightcore"

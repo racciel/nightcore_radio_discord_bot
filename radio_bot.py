@@ -321,12 +321,18 @@ class RadioBot(discord.Client):
         await vc.disconnect(force=True)
         return True
 
-    async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState,
-                                    after: discord.VoiceState) -> None:
+    
+    async def on_voice_state_update(
+        self,
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ) -> None:
         guild_id = member.guild.id
 
+        # Handle the bot being disconnected or moved.
         if member.id == self.user.id:
-            if after.channel is None and not self._closing and guild_id in self.speakers:
+            if after.channel is None and not self._closing:
                 self.speakers.pop(guild_id, None)
                 self.state.pop(str(guild_id), None)
                 self._save_state()
@@ -335,13 +341,21 @@ class RadioBot(discord.Client):
         speaker = self.speakers.get(guild_id)
         if speaker is None or not speaker.vc.is_connected():
             return
+
+        # Only react to changes involving the channel the bot occupies.
         if speaker.vc.channel not in (before.channel, after.channel):
             return
 
         if speaker.humans() == 0:
-            speaker.silence()                                 # empty room: stop streaming
+            log.info(
+                "No human listeners left in #%s (%s). Leaving voice channel.",
+                speaker.vc.channel.name,
+                member.guild.name,
+            )
+            await self.leave(member.guild)
+
         elif not speaker.vc.is_playing() and self.station.current:
-            speaker.tune_in(self.station.current, self.station.elapsed)   # first listener: go live
+            speaker.tune_in(self.station.current, self.station.elapsed)
 
 
 bot = RadioBot()

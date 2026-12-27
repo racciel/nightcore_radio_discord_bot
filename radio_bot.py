@@ -18,6 +18,8 @@ from dotenv import load_dotenv
 import nightcore_preserved as downloader
 from radio_library import TrackLibrary
 
+
+
 BASE_DIR = Path(__file__).resolve().parent
 os.chdir(BASE_DIR)
 load_dotenv(BASE_DIR / ".env")
@@ -30,6 +32,8 @@ STATE_FILE = BASE_DIR / "radio_state.json"
 
 log = logging.getLogger("radio")
 
+discord.opus.load_opus("libopus.so.0")
+log.info("Opus loaded: %s", discord.opus.is_loaded())
 
 @dataclass(frozen=True)
 class Track:
@@ -330,7 +334,6 @@ def owner_only():
 
 
 @bot.tree.command(name="join", description="Tune the radio in to a voice channel")
-@app_commands.default_permissions()
 @app_commands.describe(channel="Voice channel (defaults to the one you are in)")
 @app_commands.guild_only()
 async def join(interaction: discord.Interaction, channel: Optional[discord.VoiceChannel] = None):
@@ -363,7 +366,6 @@ async def join(interaction: discord.Interaction, channel: Optional[discord.Voice
 
 @bot.tree.command(name="leave", description="Switch the radio off in this server")
 @app_commands.guild_only()
-@app_commands.default_permissions()
 async def leave(interaction: discord.Interaction):
     left = await bot.leave(interaction.guild)
     await interaction.response.send_message("📴 Radio off. See you!" if left else "I'm not in a voice channel here.")

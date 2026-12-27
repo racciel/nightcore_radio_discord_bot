@@ -406,8 +406,8 @@ async def leave(interaction: discord.Interaction):
     await interaction.response.send_message("📴 Radio off. See you!" if left else "I'm not in a voice channel here.")
 
 
-@bot.tree.command(name="nowplaying", description="What is on air right now?")
-async def nowplaying(interaction: discord.Interaction):
+@bot.tree.command(name="whatsthatsong", description="What is on air right now?")
+async def whatsthatsong(interaction: discord.Interaction):
     track = bot.station.current
     if track is None:
         await interaction.response.send_message("📻 Off air: no songs in the library yet.")
@@ -417,8 +417,8 @@ async def nowplaying(interaction: discord.Interaction):
         f"  •  {bot.library.count} songs in rotation"
     )
 
-@bot.tree.command(name="playedbefore", description="What WAS on air just now?")
-async def playedbefore(interaction: discord.Interaction):
+@bot.tree.command(name="previous", description="What WAS on air just now?")
+async def previous(interaction: discord.Interaction):
     track = bot.station.previous
     if track is None:
         await interaction.response.send_message("📻 No previous song yet. I only remember songs played since the bot started.")
